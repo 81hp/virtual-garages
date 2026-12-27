@@ -46,7 +46,7 @@ Names, spots and prices can be changed in `virtual-garages.ini`.
 
 ## Installation
 
-There is no ready-made download yet: build it first (below). `tools\package.py` then makes a ZIP with the same layout as the game folder:
+Download `virtual-garages-1.0.0.zip` from the [latest release](https://github.com/81hp/virtual-garages/releases/latest). It has the same layout as the game folder:
 
 ```
 bin\plugins\virtual-garages.asi
