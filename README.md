@@ -36,12 +36,13 @@ Names, spots and prices can be changed in `virtual-garages.ini`.
 - Back up your saves first.
 - To stop using the shop, set `shop = false`. Garages you own keep working.
 - Only remove the mod, or set `enabled = false`, for a save that owns none of these garages.
+- Be careful with mods that add their own items to the weapon wheel (possible in newer VISE versions). They change the same game lists, and if one gets there first, the garages stay off for that session. If a garage you own is missing in the app, **don't save**: quit and take the other mod out.
 
 ## Requirements
 
 - Windows 10 or 11, 64-bit.
 - GTA VI, game build **1.0.2.1**.
-- [VISE](https://github.com/letilav0/VISE). Built against 0.8.0 (plugin ABI 1.8).
+- [VISE](https://github.com/letilav0/VISE). Built against 0.8.0 (plugin ABI 1.8); also runs on 1.1.0, see [What was tested](#what-was-tested).
 - [phone-kit](https://github.com/dazacode/phone-kit) for the Garages app. Used with 0.3.0.
 
 ## Installation
@@ -72,8 +73,10 @@ A garage never gets fewer spots than it was bought with, so no stored car loses 
 
 ## What was tested
 
-- In game, on build 1.0.2.1 with VISE 0.8.0 (a build with a few small local fixes) and phone-kit 0.3.0: two garages were bought, and the first was still owned after several restarts.
-- Not tried in game: the other four garages, a stock VISE build and other VISE versions.
+- In game, on build 1.0.2.1 with VISE 0.8.0 and phone-kit 0.3.0: two garages were bought, and the first was still owned after several restarts.
+- In game with VISE 1.1.0: both garages loaded as owned and all six were listed. Buying one on 1.1.0 was not tried yet.
+- Both were VISE builds with some local changes. The unmodified VISE 1.1.0 core was only tried offline: it loads the plugin and places its hooks.
+- Not tried in game: the other four garages and other VISE versions.
 - Offline: `tests/` loads the real `.asi` with a fake VISE and a fake game and goes through 29 situations, such as failed purchases, refunds and a save loaded halfway through a purchase.
 
 ## Building from source
