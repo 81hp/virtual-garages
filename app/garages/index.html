@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en" data-theme="green">
+<head>
+<meta charset="utf-8">
+<title>Garages</title>
+<link rel="stylesheet" href="/sdk/shadcn-vi/shadcn-vi.css">
+<script src="/sdk/shadcn-vi/shadcn-vi.js"></script>
+<style>
+  .big { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; }
+  .garage .sv-item-actions { flex: none; }
+  .garage .sv-button { min-width: 104px; justify-content: center; }
+</style>
+</head>
+<body>
+<main class="sv-screen">
+  <header class="sv-header">
+    <h1 class="sv-h2">Garages</h1>
+    <span class="sv-badge sv-outline" id="bank">Bank …</span>
+  </header>
+
+  <section class="sv-card">
+    <div class="sv-card-header">
+      <div class="sv-card-description">Extra car spots you own</div>
+      <div class="big sv-num" id="spots">…</div>
+      <div class="sv-small sv-muted">Storage without a building. Register cars as usual; ScooterBros delivers them.</div>
+    </div>
+  </section>
+
+  <div class="sv-alert" id="note" hidden>
+    <i data-icon="info"></i>
+    <div class="sv-alert-description" id="note-text"></div>
+  </div>
+
+  <div class="sv-item-group" id="list"></div>
+
+  <div class="sv-hints">
+    <span class="sv-key-hint"><span class="sv-kbd">A</span><span>Buy</span></span>
+    <span class="sv-key-hint"><span class="sv-kbd">B</span><span>Back</span></span>
+  </div>
+</main>
+
+<dialog class="sv-dialog" id="confirm">
+  <div class="sv-dialog-title" id="confirm-title"></div>
+  <div class="sv-dialog-description" id="confirm-text"></div>
+  <div class="sv-dialog-footer">
+    <button class="sv-button sv-outline" id="no">Cancel</button>
+    <button class="sv-button" id="yes"><i data-icon="check"></i>Buy</button>
+  </div>
+</dialog>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const dollars = (n) => '$' + Number(n).toLocaleString('en-US');
+  const confirmBox = sv.dialog($('confirm'));
+  let data = null, pick = -1, waiting = false, lastMessage = '';
+
+  function note(text, bad) {
+    $('note').hidden = !text;
+    $('note').classList.toggle('sv-destructive', !!bad);
+    $('note-text').textContent = text || '';
+  }
+
+  function draw(d) {
+    data = d;
+    $('bank').textContent = d.bank >= 0 ? 'Bank ' + dollars(d.bank) : 'Bank —';
+    $('spots').textContent = '+' + d.own_spots + ' of ' + d.all_spots;
+    const focused = document.activeElement && document.activeElement.dataset.i;
+    const list = $('list');
+    list.replaceChildren();
+    for (const g of d.garages) {
+      const row = document.createElement('div');
+      row.className = 'sv-item garage';
+      const media = document.createElement('span');
+      media.className = 'sv-item-media';
+      media.appendChild(sv.icon(g.owned ? 'circle-check' : 'home'));
+      const content = document.createElement('div');
+      content.className = 'sv-item-content';
+      const title = document.createElement('div');
+      title.className = 'sv-item-title';
+      title.textContent = g.name;
+      const desc = document.createElement('div');
+      desc.className = 'sv-item-description';
+      desc.textContent = '+' + g.spots + ' car spot' + (g.spots === 1 ? '' : 's');
+      content.append(title, desc);
+      const actions = document.createElement('div');
+      actions.className = 'sv-item-actions';
+      if (g.owned) {
+        const b = document.createElement('span');
+        b.className = 'sv-badge sv-secondary';
+        b.textContent = 'Owned';
+        actions.appendChild(b);
+      } else {
+        const b = document.createElement('button');
+        b.className = 'sv-button sv-sm';
+        b.dataset.i = g.i;
+        b.textContent = d.buying === g.i ? 'Buying…' : dollars(g.price);
+        b.disabled = !d.ready || !d.shop || d.buying >= 0;
+        b.addEventListener('click', () => ask(g));
+        actions.appendChild(b);
+      }
+      row.append(media, content, actions);
+      list.appendChild(row);
+    }
+    // keep the focus on the same garage after a redraw, else on the first button
+    const again = (focused !== undefined && list.querySelector('[data-i="' + focused + '"]:not([disabled])')) ||
+                  list.querySelector('button:not([disabled])');
+    if (again && !$('confirm').open) again.focus();
+
+    if (d.why) note(d.why, !d.ready && !d.why.endsWith('...'));
+    else if (!d.shop) note('Sales are off in virtual-garages.ini.');
+    else if (d.message && d.message !== lastMessage) note(d.message, d.message.indexOf('refunded') >= 0);
+    else if (!d.message) note('');
+    lastMessage = d.message;
+  }
+
+  function ask(g) {
+    if (!data || data.buying >= 0) return;
+    pick = g.i;
+    $('confirm-title').textContent = 'Buy ' + g.name + '?';
+    const left = data.bank - g.price;
+    $('confirm-text').textContent = '+' + g.spots + ' car spots for ' + dollars(g.price) + ', paid from your bank' +
+      (data.bank >= 0 ? ' (' + dollars(Math.max(left, 0)) + ' left).' : '.');
+    confirmBox.open();
+    $('no').focus();
+  }
+
+  async function refresh() {
+    try {
+      const d = await phone.call('vg.list');
+      draw(d);
+      return d;
+    } catch (e) {
+      note('Virtual garages are not answering. Is virtual-garages.asi installed?', true);
+      return null;
+    }
+  }
+
+  // A purchase finishes in the game a moment later: look again until it has.
+  async function follow() {
+    if (waiting) return;
+    waiting = true;
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const d = await refresh();
+      if (d && d.buying < 0) break;
+    }
+    waiting = false;
+  }
+
+  $('no').addEventListener('click', () => confirmBox.close());
+  $('yes').addEventListener('click', async () => {
+    confirmBox.close();
+    const i = pick;
+    if (i < 0) return;
+    note('Buying…');
+    try {
+      await phone.call('vg.buy', i);
+      follow();
+    } catch (e) {
+      note(String(e && e.message || e).replace(/^Error:\s*/, ''), true);
+      refresh();
+    }
+  });
+
+  // While the plugin says it's still getting ready ("..."), look again every 2 s for at most a minute,
+  // then say what it is still waiting for instead of spinning.
+  const openedAt = Date.now();
+  function waitReady(d) {
+    if (!d || d.ready || !d.why || !d.why.endsWith('...')) return;
+    if (Date.now() - openedAt > 60000) {
+      note('Still not ready after a minute: ' + d.why.replace(/\.\.\.$/, '.') + ' See logs\\virtual-garages.txt.', true);
+      return;
+    }
+    setTimeout(() => refresh().then(waitReady), 2000);
+  }
+
+  refresh().then((d) => { waitReady(d); if (d && d.buying >= 0) follow(); });
+</script>
+</body>
+</html>
